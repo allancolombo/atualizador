@@ -100,3 +100,13 @@ test('escapes values embedded in the installer script', () => {
   assert.match(cmd, /\r\n/);
   assert.match(cmd, /install\/abc\/script/);
 });
+
+test('gives the installer the RustDesk settings with an absolute installer URL', async () => {
+  const { installerRemoteConfig } = await import('../src/remote-access.js');
+  const base = remoteAccessConfig({ REMOTE_ACCESS_SECRET: secret, RUSTDESK_ID_SERVER: 'remoto.exemplo.com', RUSTDESK_KEY: 'chave', RUSTDESK_INSTALLER_URL: '/downloads/rustdesk/rd.exe', RUSTDESK_INSTALLER_SHA256: 'abc' });
+  const config = installerRemoteConfig(base, 'https://central.exemplo.com');
+  assert.deepEqual(config, { idServer: 'remoto.exemplo.com', relayServer: 'remoto.exemplo.com', key: 'chave', installerUrl: 'https://central.exemplo.com/downloads/rustdesk/rd.exe', installerSha256: 'ABC' });
+  assert.equal(Object.hasOwn(config, 'secret'), false);
+  const absolute = installerRemoteConfig({ ...base, installerUrl: 'https://cdn.exemplo.com/rd.exe' }, 'https://central.exemplo.com');
+  assert.equal(absolute.installerUrl, 'https://cdn.exemplo.com/rd.exe');
+});

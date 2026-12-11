@@ -8,6 +8,13 @@ de acesso. Os dados chegam por dois caminhos:
    central usando o token do link.
 2. **`servidor.exe`**: a cada `POST /api/v1/updates/check`, lê o registro do
    Windows e envia `remoteAccess`. É isso que liga o acesso ao terminal.
+3. **Instalador da GooPedir**: pede `GET /api/v1/install/remote-access/config`
+   com a `INSTALLATION_KEY` (mesmo `Authorization: Bearer` do check), instala o
+   RustDesk com esses dados, grava o registro do Windows (seção 4) e manda
+   `remoteAccess` no próprio `/updates/check`. Não precisa de link do painel.
+   A rota devolve `idServer`, `relayServer`, `key`, `installerUrl` (sempre
+   absoluta) e `installerSha256`; responde `503 remote_access_not_configured`
+   enquanto a integração não estiver configurada.
 
 ## 1. Servidor RustDesk
 

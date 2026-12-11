@@ -108,6 +108,14 @@ export function recordRemoteAccessFromCheck(db, registration, payload, ip, env =
   }
 }
 
+// O que o instalador da GooPedir precisa para instalar o RustDesk sozinho: servidor,
+// chave pública e instalador. Nada aqui é segredo (a senha nasce na máquina e
+// chega pelo /updates/check). URL relativa vira absoluta com a base da central.
+export function installerRemoteConfig(config, baseUrl) {
+  const installerUrl = /^https?:\/\//i.test(config.installerUrl || '') ? config.installerUrl : `${baseUrl}${config.installerUrl?.startsWith('/') ? '' : '/'}${config.installerUrl || ''}`;
+  return { idServer: config.idServer, relayServer: config.relayServer, key: config.key, installerUrl, installerSha256: config.installerSha256 };
+}
+
 export function buildInstallerCmd({ scriptUrl }) {
   const command = `[Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12; & ([scriptblock]::Create((Invoke-RestMethod -UseBasicParsing -Uri '${scriptUrl}')))`;
   return [
@@ -220,7 +228,7 @@ Write-Host "Acesso remoto instalado. ID: $RemoteId"
 `;
 }
 
-export function registerRemoteAccessRoutes(app, { db, adminAuth }) {
+export function registerRemoteAccessRoutes(app, { db, adminAuth, installationAuth }) {
   const baseUrl = (req, config) => config.publicBaseUrl || `${req.protocol}://${req.get('x-forwarded-host') || req.get('host')}`;
   const requireConfig = (_req, res, next) => {
     const config = remoteAccessConfig();
@@ -302,6 +310,11 @@ export function registerRemoteAccessRoutes(app, { db, adminAuth }) {
     if (!access) return res.status(404).json({ error: 'remote_access_not_found' });
     if (!clientInScope(req, access.client_id)) return res.status(403).json({ error: 'scope_denied' });
     res.json(db.prepare('SELECT e.id,e.action,e.ip,e.created_at,u.name user_name FROM remote_access_event e LEFT JOIN app_user u ON u.id=e.user_id WHERE e.remote_access_id=? ORDER BY e.created_at DESC,e.id DESC LIMIT 100').all(access.id));
+  });
+
+  // Instalador da GooPedir: autentica com a INSTALLATION_KEY, como o /updates/check.
+  if (installationAuth) app.get('/api/v1/install/remote-access/config', installationAuth, requireConfig, (req, res) => {
+    res.set('Cache-Control', 'no-store, private').json(installerRemoteConfig(res.locals.remoteConfig, baseUrl(req, res.locals.remoteConfig)));
   });
 
   app.get('/api/v1/remote-access/install/:token', requireConfig, (req, res) => {
