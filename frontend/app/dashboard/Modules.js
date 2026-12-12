@@ -1,10 +1,10 @@
 'use client';
 import {useEffect,useMemo,useState} from 'react';
 import {Alert,Box,Button,Checkbox,Chip,Dialog,DialogActions,DialogContent,DialogTitle,Divider,FormControl,FormControlLabel,IconButton,InputLabel,MenuItem,Select,Stack,Switch,Tab,Table,TableBody,TableCell,TableHead,TableRow,Tabs,TextField,Tooltip,Typography} from '@mui/material';
-import {Add as AddIcon,Edit as EditIcon,Refresh as RefreshIcon} from '@mui/icons-material';
+import {AddOutlined as AddIcon,EditOutlined as EditIcon,RefreshOutlined as RefreshIcon} from '@mui/icons-material';
 import {api} from '../../lib/api';
 
-const fmt=value=>value?new Date(value.includes('T')?value:value.replace(' ','T')+'Z').toLocaleString('pt-BR'):'-';
+import {fmtDateTime as fmt} from '../../lib/gp';
 const formatDocument=value=>{const d=String(value||'');return d.length===14?d.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/,'$1.$2.$3/$4-$5'):d.length===11?d.replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/,'$1.$2.$3-$4'):d};
 const statusChip={beta:{label:'beta',color:'info'},reservado:{label:'reservado',color:'default'}};
 const eventLabel={company_seen:'Empresa apareceu na consulta',company_created:'Empresa cadastrada no painel',client_changed:'CNPJ chegou por outro cliente',plan_assigned:'Plano alterado',plan_changed:'Conteúdo do plano alterado',module_changed:'Módulo alterado',enforce_on:'Bloqueio real ligado',enforce_off:'Bloqueio real desligado'};
@@ -30,9 +30,9 @@ export default function Modules({admin}){
       </Stack>
       <Box sx={{overflowX:'auto'}}><Table size="small"><TableHead><TableRow><TableCell>CNPJ/CPF</TableCell><TableCell>Empresa</TableCell><TableCell>Cliente</TableCell><TableCell>Plano</TableCell><TableCell>Exceções</TableCell><TableCell>Bloqueio real</TableCell><TableCell>Último contato</TableCell><TableCell/></TableRow></TableHead><TableBody>
         {companies.map(c=><TableRow key={c.id} hover>
-          <TableCell>{formatDocument(c.document)}</TableCell><TableCell>{c.name||'-'}</TableCell><TableCell>{c.client_name||'-'}</TableCell>
+          <TableCell>{formatDocument(c.document)}</TableCell><TableCell>{c.name||'—'}</TableCell><TableCell>{c.client_name||'—'}</TableCell>
           <TableCell>{c.plan_name?<Chip size="small" label={c.plan_name}/>:c.crm_plan_name?<Chip size="small" variant="outlined" label={`${c.crm_plan_name} (CRM)`}/>:<Chip size="small" color="warning" label="Sem plano"/>}</TableCell>
-          <TableCell>{c.override_count||'-'}</TableCell><TableCell>{c.enforce?<Chip size="small" color="error" label="Ligado"/>:'Observação'}</TableCell>
+          <TableCell>{c.override_count||'—'}</TableCell><TableCell>{c.enforce?<Chip size="small" color="error" label="Ligado"/>:'Observação'}</TableCell>
           <TableCell>{fmt(c.last_seen_at)}</TableCell>
           <TableCell><Tooltip title="Ver módulos"><IconButton onClick={()=>setCompany(c.id)}><EditIcon/></IconButton></Tooltip></TableCell>
         </TableRow>)}
@@ -60,7 +60,7 @@ function NewCompanyDialog({open,plans,close,done}){
     <TextField label="CNPJ ou CPF" value={form.document} onChange={e=>setForm({...form,document:e.target.value})}/>
     <TextField label="Nome" value={form.name} onChange={e=>setForm({...form,name:e.target.value})}/>
     <FormControl><InputLabel shrink>Plano</InputLabel><Select label="Plano" notched displayEmpty value={form.planId} onChange={e=>setForm({...form,planId:e.target.value})}><MenuItem value="">Sem plano</MenuItem>{plans.filter(p=>p.active).map(p=><MenuItem key={p.id} value={p.id}>{p.name}</MenuItem>)}</Select></FormControl>
-  </Stack></DialogContent><DialogActions><Button onClick={close}>Cancelar</Button><Button variant="contained" onClick={save}>Cadastrar</Button></DialogActions></Dialog>;
+  </Stack></DialogContent><DialogActions><Button variant="outlined" color="inherit" onClick={close}>Cancelar</Button><Button variant="contained" onClick={save}>Cadastrar</Button></DialogActions></Dialog>;
 }
 
 function moduleState(view,item){
@@ -84,7 +84,7 @@ function CompanyDialog({id,catalog,plans,admin,close}){
     {notice&&<Alert severity={notice.severity} onClose={()=>setNotice(null)}>{notice.text}</Alert>}
     <Stack direction={{xs:'column',md:'row'}} spacing={2} alignItems={{md:'center'}}>
       <Typography>CNPJ/CPF: <b>{formatDocument(c.document)}</b></Typography>
-      <Typography>Cliente: <b>{c.client_name||'-'}</b>{c.terminal_name?` (${c.terminal_name})`:''}</Typography>
+      <Typography>Cliente: <b>{c.client_name||'—'}</b>{c.terminal_name?` (${c.terminal_name})`:''}</Typography>
       <Typography>Último contato: <b>{fmt(c.last_seen_at)}</b></Typography>
     </Stack>
     <Stack direction={{xs:'column',md:'row'}} spacing={2} alignItems={{md:'center'}}>
@@ -116,7 +116,7 @@ function CompanyDialog({id,catalog,plans,admin,close}){
     <Divider/>
     <Typography variant="subtitle2">Histórico</Typography>
     <Table size="small"><TableBody>{view.events.map(e=><TableRow key={e.id}><TableCell sx={{width:180}}>{fmt(e.createdAt)}</TableCell><TableCell>{eventLabel[e.action]||e.action}{e.action==='module_changed'&&e.details?`: ${nameOf(catalog,e.details.key)} → ${e.details.enabled===null?'seguir o plano':e.details.enabled?'ligado':'desligado'}`:''}</TableCell><TableCell>{e.userName||'Sistema'}</TableCell></TableRow>)}{!view.events.length&&<TableRow><TableCell>Sem alterações.</TableCell></TableRow>}</TableBody></Table>
-  </Stack>}</DialogContent><DialogActions><Button onClick={close}>Fechar</Button></DialogActions></Dialog>;
+  </Stack>}</DialogContent><DialogActions><Button variant="outlined" color="inherit" onClick={close}>Fechar</Button></DialogActions></Dialog>;
 }
 
 function PlanDialog({value,catalog,admin,close,done}){
@@ -159,7 +159,7 @@ function CrmGroups({catalog,plans,admin}){
       {data.groups.map(g=><TableRow key={g.id} hover sx={{opacity:g.present?1:.5}}>
         <TableCell>{g.id}</TableCell><TableCell>{g.name}{!g.present&&' (removido do Perfex)'}</TableCell>
         <TableCell><Chip size="small" color={g.kind==='ignore'?'default':'primary'} variant={g.kind==='plan'?'filled':'outlined'} label={kindLabel[g.kind]}/></TableCell>
-        <TableCell>{g.kind==='plan'?g.planName:g.kind==='module'?g.modules.map(k=>`${nameOf(catalog,k)}${g.unlimited.includes(k)?' (ilimitado)':''}`).join(', '):'-'}</TableCell>
+        <TableCell>{g.kind==='plan'?g.planName:g.kind==='module'?g.modules.map(k=>`${nameOf(catalog,k)}${g.unlimited.includes(k)?' (ilimitado)':''}`).join(', '):'—'}</TableCell>
         <TableCell>{g.companyCount}</TableCell>
         <TableCell>{admin&&<Tooltip title="Mapear grupo"><IconButton onClick={()=>setEditing(g)}><EditIcon/></IconButton></Tooltip>}</TableCell>
       </TableRow>)}
@@ -187,5 +187,5 @@ function CrmGroupDialog({value,catalog,plans,close,done}){
       <FormControlLabel control={<Checkbox checked={form.modules.includes(item.key)} onChange={e=>toggle(item.key,e.target.checked)}/>} label={item.name}/>
       {form.modules.includes(item.key)&&item.limitKeys.length>0&&<FormControlLabel control={<Switch size="small" checked={form.unlimited.includes(item.key)} onChange={e=>setForm({...form,unlimited:e.target.checked?[...form.unlimited,item.key]:form.unlimited.filter(k=>k!==item.key)})}/>} label="ilimitado"/>}
     </Stack>)}</Box></Box>)}
-  </Stack></DialogContent><DialogActions><Button onClick={close}>Cancelar</Button><Button variant="contained" onClick={save}>Salvar</Button></DialogActions></Dialog>;
+  </Stack></DialogContent><DialogActions><Button variant="outlined" color="inherit" onClick={close}>Cancelar</Button><Button variant="contained" onClick={save}>Salvar</Button></DialogActions></Dialog>;
 }
