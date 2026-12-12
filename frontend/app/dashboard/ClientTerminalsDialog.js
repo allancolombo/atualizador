@@ -1,11 +1,10 @@
 'use client';
 import {useEffect,useState} from 'react';
 import {Alert,Box,Button,Chip,Dialog,DialogActions,DialogContent,DialogTitle,Divider,IconButton,Stack,TextField,Tooltip,Typography} from '@mui/material';
-import {BugReport as BugReportIcon,ContentCopy as ContentCopyIcon,Key as KeyIcon,Link as LinkIcon,LinkOff as LinkOffIcon,ReceiptLong as ReceiptLongIcon,ScreenShare as ScreenShareIcon} from '@mui/icons-material';
+import {BugReportOutlined as BugReportIcon,ContentCopyOutlined as ContentCopyIcon,KeyOutlined as KeyIcon,LinkOutlined as LinkIcon,LinkOffOutlined as LinkOffIcon,ReceiptLongOutlined as ReceiptLongIcon,ScreenShareOutlined as ScreenShareIcon} from '@mui/icons-material';
 import {api} from '../../lib/api';
 
-const fmt=value=>value?new Date(value.includes('T')?value:value.replace(' ','T')+'Z').toLocaleString('pt-BR'):'-';
-const channelStyle=channel=>({test:{bgcolor:'#7b1fa2',color:'#fff'},beta:{bgcolor:'#1976d2',color:'#fff'},production:{bgcolor:'#2e7d32',color:'#fff'}}[channel]||{});
+import {ChannelChip,ConfirmDialog,fmtDateTime as fmt} from '../../lib/gp';
 const sourceLabel={installer:'Link de instalação',check:'Servidor'};
 
 // navigator.clipboard só existe em contexto seguro; em http cai no execCommand.
@@ -17,13 +16,13 @@ async function copyText(value){
 }
 
 function RemoteAccess({client,admin,items,reload}){
-  const [config,setConfig]=useState(null),[links,setLinks]=useState([]),[created,setCreated]=useState(null),[revealed,setRevealed]=useState({}),[busy,setBusy]=useState(false),[message,setMessage]=useState(null);
+  const [config,setConfig]=useState(null),[links,setLinks]=useState([]),[created,setCreated]=useState(null),[revealed,setRevealed]=useState({}),[busy,setBusy]=useState(false),[message,setMessage]=useState(null),[confirmValue,setConfirmValue]=useState(null);
   const notify=(text,severity='success')=>setMessage({severity,text});
   async function loadLinks(){try{setLinks(await api(`/admin/clients/${client.id}/remote-access/links`))}catch(e){notify(e.message,'error')}}
   useEffect(()=>{setCreated(null);setRevealed({});setMessage(null);api('/admin/remote-access/config').then(setConfig).catch(()=>setConfig({configured:false}));loadLinks()},[client.id]);
   const copy=async(value,label)=>notify(await copyText(value)?`${label} copiado.`:`Não foi possível copiar: ${label.toLowerCase()}.`,'info');
   async function createLink(){setBusy(true);try{const link=await api(`/admin/clients/${client.id}/remote-access/links`,{method:'POST',body:JSON.stringify({})});setCreated(link);await loadLinks();notify(await copyText(link.url)?'Link gerado e copiado.':'Link gerado.')}catch(e){notify(e.message,'error')}finally{setBusy(false)}}
-  async function revoke(link){if(!confirm('Revogar este link de instalação?'))return;try{await api(`/admin/remote-access/links/${link.id}`,{method:'DELETE'});if(created?.id===link.id)setCreated(null);await loadLinks();notify('Link revogado.')}catch(e){notify(e.message,'error')}}
+  function revoke(link){setConfirmValue({title:'Revogar este link de instalação?',message:'Quem tiver o link não conseguirá mais instalar o acesso remoto.',confirmText:'Revogar link',danger:true,onYes:async()=>{await api(`/admin/remote-access/links/${link.id}`,{method:'DELETE'});if(created?.id===link.id)setCreated(null);await loadLinks();notify('Link revogado')}})}
   async function reveal(item){try{const data=await api(`/admin/remote-access/${item.id}/password`,{method:'POST'});setRevealed(current=>({...current,[item.id]:data.password}))}catch(e){notify(e.message,'error')}}
   // A senha não vai na URI: o RustDesk não documenta esse parâmetro. Ela é copiada para colar no prompt.
   async function connect(item){
@@ -50,7 +49,7 @@ function RemoteAccess({client,admin,items,reload}){
       <Box sx={{display:'grid',gridTemplateColumns:'1.1fr 1.4fr 1fr 1fr 1fr 1.6fr',gap:2,p:1,fontWeight:700}}>{['ID','Terminal / computador','Origem','Senha alterada','Último contato','Ações'].map(x=><Box key={x}>{x}</Box>)}</Box>
       {items.map(item=><Box key={item.id} sx={{display:'grid',gridTemplateColumns:'1.1fr 1.4fr 1fr 1fr 1fr 1.6fr',gap:2,p:1.5,borderTop:'1px solid',borderColor:'divider',alignItems:'center'}}>
         <Stack direction="row" alignItems="center" spacing={.5}><Typography fontFamily="monospace">{item.remote_id}</Typography><Tooltip title="Copiar ID"><IconButton size="small" onClick={()=>copy(item.remote_id,'ID')}><ContentCopyIcon fontSize="inherit"/></IconButton></Tooltip></Stack>
-        <Box>{item.terminal_name||<Typography component="span" variant="body2" color="text.secondary">Sem terminal</Typography>}<Typography variant="body2" color="text.secondary">{item.terminal_computer_name||item.computer_name||'-'}</Typography></Box>
+        <Box>{item.terminal_name||<Typography component="span" variant="body2" color="text.secondary">Sem terminal</Typography>}<Typography variant="body2" color="text.secondary">{item.terminal_computer_name||item.computer_name||'—'}</Typography></Box>
         <Box>{sourceLabel[item.source]||item.source}</Box>
         <Box>{fmt(item.password_updated_at)}</Box>
         <Box>{fmt(item.last_seen_at)}</Box>
@@ -71,6 +70,7 @@ function RemoteAccess({client,admin,items,reload}){
         <Tooltip title="Revogar link"><IconButton size="small" onClick={()=>revoke(link)}><LinkOffIcon fontSize="small"/></IconButton></Tooltip>
       </Stack>)}
     </Box>}
+    <ConfirmDialog value={confirmValue} close={()=>setConfirmValue(null)}/>
   </Box>;
 }
 
@@ -84,5 +84,5 @@ export default function ClientTerminalsDialog({client,terminals,admin,close,show
     String(a.current_version||'').localeCompare(String(b.current_version||''),'pt-BR',{numeric:true,sensitivity:'base'})
   );
   const remoteByTerminal=Object.fromEntries(remote.filter(item=>item.terminal_id).map(item=>[item.terminal_id,item]));
-  return <Dialog open={!!client} fullWidth maxWidth="lg" onClose={close}><DialogTitle>Terminais de {client?.name}</DialogTitle><DialogContent><Box sx={{overflowX:'auto'}}><Box sx={{minWidth:1050}}><Box sx={{display:'grid',gridTemplateColumns:'repeat(8,1fr)',gap:2,p:1,fontWeight:700}}>{['Terminal','Computador','Produto','Canal','Versão','Último contato','Acesso remoto','Ações'].map(x=><Box key={x}>{x}</Box>)}</Box>{sorted.map(terminal=><Box key={terminal.id} sx={{display:'grid',gridTemplateColumns:'repeat(8,1fr)',gap:2,p:1.5,borderTop:'1px solid',borderColor:'divider',alignItems:'center'}}><Box>{terminal.name}</Box><Box>{terminal.computer_name||'-'}</Box><Box>{terminal.product_code}</Box><Box><Chip size="small" label={terminal.channel} sx={channelStyle(terminal.channel)}/></Box><Box>{terminal.current_version}</Box><Box>{fmt(terminal.last_seen_at)}</Box><Box>{remoteByTerminal[terminal.id]?<Chip size="small" icon={<ScreenShareIcon/>} label={remoteByTerminal[terminal.id].remote_id} sx={{fontFamily:'monospace'}}/>:'-'}</Box><Stack direction="row" spacing={1}><Button size="small" startIcon={<ReceiptLongIcon/>} onClick={()=>showLog(terminal)} aria-label="Ver log"/><Button size="small" startIcon={<BugReportIcon/>} onClick={()=>showErrors(terminal)} aria-label="Ver erros"/></Stack></Box>)}</Box></Box>{!terminals.length&&<Typography color="text.secondary" mt={2}>Nenhum terminal cadastrado.</Typography>}{client&&<RemoteAccess client={client} admin={admin} items={remote} reload={loadRemote}/>}</DialogContent><DialogActions><Button onClick={close}>Fechar</Button></DialogActions></Dialog>;
+  return <Dialog open={!!client} fullWidth maxWidth="lg" onClose={close}><DialogTitle>Terminais de {client?.name}</DialogTitle><DialogContent><Box sx={{overflowX:'auto'}}><Box sx={{minWidth:1050}}><Box sx={{display:'grid',gridTemplateColumns:'repeat(8,1fr)',gap:2,p:1,fontWeight:700}}>{['Terminal','Computador','Produto','Canal','Versão','Último contato','Acesso remoto','Ações'].map(x=><Box key={x}>{x}</Box>)}</Box>{sorted.map(terminal=><Box key={terminal.id} sx={{display:'grid',gridTemplateColumns:'repeat(8,1fr)',gap:2,p:1.5,borderTop:'1px solid',borderColor:'divider',alignItems:'center'}}><Box>{terminal.name}</Box><Box>{terminal.computer_name||'—'}</Box><Box>{terminal.product_code}</Box><Box><ChannelChip channel={terminal.channel}/></Box><Box>{terminal.current_version}</Box><Box>{fmt(terminal.last_seen_at)}</Box><Box>{remoteByTerminal[terminal.id]?<Chip size="small" icon={<ScreenShareIcon/>} label={remoteByTerminal[terminal.id].remote_id} sx={{fontFamily:'monospace'}}/>:'—'}</Box><Stack direction="row" spacing={1}><Button size="small" startIcon={<ReceiptLongIcon/>} onClick={()=>showLog(terminal)} aria-label="Ver log"/><Button size="small" startIcon={<BugReportIcon/>} onClick={()=>showErrors(terminal)} aria-label="Ver erros"/></Stack></Box>)}</Box></Box>{!terminals.length&&<Typography color="text.secondary" mt={2}>Nenhum terminal cadastrado.</Typography>}{client&&<RemoteAccess client={client} admin={admin} items={remote} reload={loadRemote}/>}</DialogContent><DialogActions><Button variant="outlined" color="inherit" onClick={close}>Fechar</Button></DialogActions></Dialog>;
 }
