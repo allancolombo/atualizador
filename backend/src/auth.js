@@ -32,6 +32,23 @@ export function userScopes(db, user) {
   };
 }
 
+// Token da CI (gerado em "Token de API" no painel): vale só para os produtos e canais escolhidos na criação.
+export function ciTokenAuth(db) {
+  return (req, res, next) => {
+    const value = (req.get('authorization') || '').replace(/^Bearer /, '');
+    try {
+      const hash = crypto.createHash('sha256').update(value).digest('hex');
+      const user = db.prepare('SELECT id,username,name,role,active FROM app_user WHERE api_token_hash=?').get(hash);
+      const productIds = db.prepare('SELECT product_id FROM api_token_product WHERE user_id=?').all(user?.id).map(item => item.product_id);
+      const channels = db.prepare('SELECT channel FROM api_token_channel WHERE user_id=?').all(user?.id).map(item => item.channel);
+      if (!value || !user?.active || !productIds.length || !channels.length) throw new Error();
+      req.user = user;
+      req.scopes = { all: false, productIds, channels };
+      next();
+    } catch { res.status(401).json({ error: 'invalid_api_token' }); }
+  };
+}
+
 export function canAccess(scopes, productId, channel) {
   return scopes.all || (scopes.productIds.includes(Number(productId)) && (!channel || scopes.channels.includes(channel)));
 }

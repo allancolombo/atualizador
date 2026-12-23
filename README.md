@@ -95,6 +95,9 @@ cadastrado na release continua sendo o hash do ZIP final servido em `/downloads`
 Com o backend em execução, acesse o Swagger UI em `http://localhost:3333/docs/`.
 A especificação OpenAPI também está disponível em `http://localhost:3333/api-docs.json`.
 
+A CI consulta as versões e o que já foi liberado aos clientes em
+`GET /api/v1/ci/releases`. O formato está em [docs/ci-versoes.md](docs/ci-versoes.md).
+
 ## Segurança
 
 - Use HTTPS e troque todas as credenciais.
