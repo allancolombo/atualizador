@@ -135,15 +135,19 @@ function crmGroupView(db, row) {
   };
 }
 
-export function registerCrmRoutes(app, { db, adminAuth, env = process.env }) {
-  const adminOnly = (req, res, next) => req.user.role === 'admin' ? next() : res.status(403).json({ error: 'admin_required' });
-  const crmAuth = (req, res, next) => {
+export function crmTokenAuth(env = process.env) {
+  return (req, res, next) => {
     const expected = text(env.CRM_SYNC_TOKEN);
     if (!expected || expected.length < 24) return res.status(503).json({ error: 'crm_sync_disabled' });
     const received = Buffer.from((req.get('authorization') || '').replace(/^Bearer /, '')), wanted = Buffer.from(expected);
     if (received.length !== wanted.length || !crypto.timingSafeEqual(received, wanted)) return res.status(401).json({ error: 'invalid_crm_token' });
     next();
   };
+}
+
+export function registerCrmRoutes(app, { db, adminAuth, env = process.env }) {
+  const adminOnly = (req, res, next) => req.user.role === 'admin' ? next() : res.status(403).json({ error: 'admin_required' });
+  const crmAuth = crmTokenAuth(env);
 
   app.post('/api/v1/integrations/crm/sync', crmAuth, (req, res) => {
     try { res.json(syncCrm(db, req.body, req.ip)); } catch (e) { res.status(400).json({ error: e.message }); }

@@ -184,6 +184,7 @@ export function registerPortalRoutes(app, { db, adminAuth, installationAuth, sto
         if (req.body.folderId) db.prepare('INSERT INTO client_file_folder_item(file_id,folder_id) VALUES(?,?)').run(id, Number(req.body.folderId));
       })();
       audit(req, 'client_file_uploaded', 'allowed', { clientId, fileId: id, identityId: actor.identityId, details: { category, originalName: file.originalname } });
+      if (category === 'system_backup' && actor.terminalId) pruneBackups(db, storagePath, clientId);
       res.status(201).json({ id, sha256: sha, sizeBytes: file.size, publicUrl: publicSlug ? `/api/v1/public/files/${publicSlug}` : null });
     } catch (e) {
       if (file?.path && fs.existsSync(file.path)) fs.unlinkSync(file.path);
@@ -245,6 +246,13 @@ export function registerPortalRoutes(app, { db, adminAuth, installationAuth, sto
   app.post('/api/v1/client-files/uploads', installationAuth, upload.single('file'), (req, res) => {
     const terminal = db.prepare('SELECT t.*,c.id client_id FROM terminal t JOIN client c ON c.id=t.client_id WHERE lower(trim(t.external_id))=?').get(String(req.body.terminalId || '').trim().toLowerCase());
     if (!terminal) return res.status(404).json({ error: 'terminal_not_found' });
+    // Computador que troca de banco: o arquivo é da loja do banco, não da última que se registrou.
+    const sentDocument = digits(req.body.clientDocument);
+    const clientDocument = digits(db.prepare('SELECT document FROM client WHERE id=?').get(terminal.client_id)?.document);
+    if (sentDocument && sentDocument !== clientDocument) {
+      if (req.file) fs.rmSync(req.file.path, { force: true });
+      return res.status(409).json({ error: 'terminal_client_mismatch' });
+    }
     storeFile(req, res, { terminalId: terminal.id, clientId: terminal.client_id, canUpload: clientId => Number(clientId) === terminal.client_id });
   });
 
@@ -272,6 +280,17 @@ export function registerPortalRoutes(app, { db, adminAuth, installationAuth, sto
     if (!file) return res.status(404).json({ error: 'file_not_found' });
     serveStoredFile(res, storagePath, file);
   });
+}
+
+// Os backups automáticos chegam todo dia: ficam só os mais novos de cada cliente.
+// O que alguém enviou pelo painel (sem terminal) não entra na conta.
+export function pruneBackups(db, storagePath, clientId, keep = Math.max(1, Number(process.env.CLIENT_BACKUP_KEEP) || 10)) {
+  const old = db.prepare("SELECT id,storage_key FROM client_file WHERE client_id=? AND category='system_backup' AND terminal_id IS NOT NULL AND status='available' ORDER BY uploaded_at DESC,rowid DESC LIMIT -1 OFFSET ?").all(clientId, keep);
+  for (const file of old) {
+    db.prepare("UPDATE client_file SET status='deleted',deleted_at=CURRENT_TIMESTAMP,delete_reason='Limite de backups do cliente' WHERE id=?").run(file.id);
+    fs.rmSync(path.join(storagePath, file.storage_key), { force: true });
+  }
+  return old.length;
 }
 
 async function hashFile(file) {

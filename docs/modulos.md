@@ -130,9 +130,22 @@ Ordem que define os módulos de uma empresa:
 
 **Grupos novos:** o grupo é reconhecido pelo **nome**, porque o id muda se ele for recriado. Os 18 grupos criados em 03/11/2026 (ids 27 a 44) já chegam mapeados. Grupo com nome desconhecido chega como "ignorar" até ser mapeado no painel.
 
+## Atualizador e servidor (fase 2)
+
+Fonte em `C:\projetos\goopedir\web\allancolombo\back-end`. Detalhes em `servidor/src/modulos/licenca/README.md`.
+
+- **`Atualizador.exe`:** aceita `/empresas=cnpj1;cnpj2`, envia a lista em `companies` e grava `entitlements` no arquivo de resultado, com ou sem versão nova.
+- **Servidor:**
+  - consulta 2 minutos depois de subir e a cada 6 horas;
+  - valida a assinatura com a chave pública fixada no código e guarda a licença em `licenca-modulos.json`;
+  - devolve `modulosV2` em `/v2/status`;
+  - em modo observação, registra em `log\modulos-observacao.log` o que seria negado.
+- **Antes de publicar:** colar a `publicKeyRaw` da central de produção em `CHAVE_PUBLICA_CENTRAL`. Sem ela, o servidor ignora a licença.
+
 ## O que falta
 
-- **Atualizador e servidor (fase 2):** enviar `companies` e repassar `entitlements`. O servidor também precisa validar a assinatura e ler os módulos em modo observação.
+- **Front (fase 2):** ler `modulosV2` num `TemModulo` único, ainda sem esconder nada.
+- **Atualizador antigo:** não envia `companies` nem repassa a licença. Esses clientes precisam receber o `Atualizador.exe` novo.
 - **Quantidade de aparelhos no Perfex:** não há campo para garçons e tablets extras. Proposta: campos de cliente no Perfex, enviados como `limits` de `mesas.garcom` e `tablet`, como já é feito com as mensagens.
 - **Contagem de aparelhos no servidor:** `/garcom/validar` e o cadastro do tablet ainda não contam aparelhos.
 - **Vínculo terminal-cliente travado:** hoje só fica registrado no histórico quando um CNPJ muda de cliente. A troca ainda não é bloqueada.
