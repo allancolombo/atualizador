@@ -31,7 +31,7 @@ export const MODULE_CATALOG = [
   { key: 'estoque.insumos', name: 'Baixa de insumos pela venda', group: 'Estoque', depends: ['estoque', 'custo.ficha'] },
   { key: 'fiscal', name: 'Fiscal', group: 'Fiscal', legacy: 'fiscal' },
   { key: 'fiscal.nfce', name: 'NFC-e', group: 'Fiscal', depends: ['fiscal'] },
-  { key: 'fiscal.nfe', name: 'NF-e', group: 'Fiscal', depends: ['fiscal'], status: 'reservado' },
+  { key: 'fiscal.nfe', name: 'NF-e', group: 'Fiscal', depends: ['fiscal'] },
   { key: 'fiscal.dfe', name: 'DF-e (notas recebidas)', group: 'Fiscal', depends: ['fiscal'] },
   { key: 'fiscal.entrada', name: 'Nota de entrada e fornecedores', group: 'Fiscal', depends: ['fiscal'] },
   { key: 'fiscal.contabilidade', name: 'Envio para contabilidade', group: 'Fiscal', depends: ['fiscal.nfce'] },
