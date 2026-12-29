@@ -51,7 +51,11 @@ test('plan normalization adds missing dependencies and rejects reserved modules'
   const { modules, added } = normalizePlanModules(catalog, [{ key: 'marketing', limits: { mensagens: '500' } }]);
   assert.deepEqual(modules.get('marketing'), { limits: { mensagens: 500 }, mode: 'included' });
   assert.deepEqual(added, ['whatsapp']);
-  assert.throws(() => normalizePlanModules(catalog, ['fiscal.nfe']), /reserved_module/);
+  const nfe = normalizePlanModules(catalog, [{ key: 'fiscal.nfe', mode: 'available' }]);
+  assert.equal(nfe.modules.get('fiscal.nfe').mode, 'available');
+  assert.deepEqual(nfe.added, ['fiscal']);
+  const comReservado = new Map(catalog).set('ia', { ...catalog.get('ia'), status: 'reservado' });
+  assert.throws(() => normalizePlanModules(comReservado, ['ia']), /reserved_module/);
 });
 
 test('new CNPJ is born without modules and the license is signed', t => {

@@ -178,8 +178,49 @@ export function promoverRelease(db, { releaseId, user, scopes, force = false }) 
   return { promoted: true, releaseId: release.id };
 }
 
+// O SQLite grava CURRENT_TIMESTAMP em UTC, sem fuso.
+const dataIso = v => (v ? `${String(v).replace(' ', 'T')}Z` : null);
+
+// Versões de pacote e a situação em cada canal, para quem usa o token da CI. Só leitura.
+// O limite é o produto do token, não o canal: um token só de "test" precisa saber se a versão chegou a
+// "production", e dar esse canal a ele abriria também o envio de pacotes de produção.
+// Não devolve destinos, contagens, notas nem caminho do arquivo: nada que fale de clientes.
+export function listarVersoes(db, { productIds, product, version, limit = 100 }) {
+  const where = [`r.product_id IN (${productIds.map(() => '?').join(',') || 'NULL'})`, "r.artifact_type='package'"], args = [...productIds];
+  if (product) { where.push('p.code=?'); args.push(product); }
+  if (version) { where.push('r.version=?'); args.push(version); }
+  const rows = db.prepare(`SELECT p.code product,r.version,r.channel,r.active,r.blocked,r.published_at,r.promoted_at,
+    EXISTS(SELECT 1 FROM release_target rt WHERE rt.release_id=r.id AND rt.target_type='all') para_todos
+    FROM release r JOIN product p ON p.id=r.product_id WHERE ${where.join(' AND ')} ORDER BY r.published_at DESC,r.id DESC`).all(...args);
+  const versoes = new Map();
+  for (const r of rows) {
+    const chave = JSON.stringify([r.product, r.version]);
+    if (!versoes.has(chave)) {
+      if (versoes.size >= limit) continue;
+      versoes.set(chave, { product: r.product, version: r.version, releasedToCustomers: false, releasedAt: null, channels: [] });
+    }
+    const item = versoes.get(chave);
+    const canal = {
+      channel: r.channel,
+      state: r.blocked ? 'blocked' : !r.active ? 'inactive' : r.para_todos ? 'released' : 'selected',
+      publishedAt: dataIso(r.published_at),
+      releasedAt: r.para_todos ? dataIso(r.promoted_at || r.published_at) : null,
+    };
+    item.channels.push(canal);
+    if (canal.channel === 'production') { item.releasedToCustomers = canal.state === 'released'; item.releasedAt = canal.releasedAt; }
+  }
+  return [...versoes.values()];
+}
+
 export function registerEsteiraRoutes(app, { db, ciAuth, adminAuth }) {
   const responder = (res, e) => res.status(e.status || 400).json({ error: e.message || 'internal_error' });
+  app.get('/api/v1/ci/releases', ciAuth, (req, res) => {
+    const product = texto(req.query.product, 60), version = texto(req.query.version, 60);
+    const produto = product && db.prepare('SELECT id FROM product WHERE code=?').get(product);
+    if (product && !(produto && canAccess(req.scopes, produto.id))) return res.status(403).json({ error: 'scope_denied' });
+    const limit = Math.min(Math.max(Math.trunc(Number(req.query.limit)) || 100, 1), 500);
+    res.set('Cache-Control', 'no-store, private').json({ versions: listarVersoes(db, { productIds: req.scopes.productIds, product, version, limit }) });
+  });
   app.post('/api/v1/ci/releases/test-result', ciAuth, (req, res) => {
     try {
       const product = texto(req.body?.product, 60), version = texto(req.body?.version, 60);

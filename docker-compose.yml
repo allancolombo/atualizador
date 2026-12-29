@@ -12,6 +12,8 @@ services:
       PORT: 3333
       DATABASE_PATH: /app/data/updater.db
       PACKAGES_PATH: /app/packages
+      CLIENT_STORAGE_PATH: /app/storage
+      CLIENT_BACKUP_KEEP: ${CLIENT_BACKUP_KEEP:-10}
       DOWNLOAD_BASE_URL: /downloads
       TRUST_PROXY: 1
 
@@ -32,6 +34,7 @@ services:
     volumes:
       - backend-data:/app/data
       - backend-packages:/app/packages
+      - backend-storage:/app/storage
 
     expose:
       - "3333"
@@ -89,6 +92,9 @@ volumes:
     driver: local
 
   backend-packages:
+    driver: local
+
+  backend-storage:
     driver: local
 
 

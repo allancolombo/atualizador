@@ -1,6 +1,7 @@
 import Database from 'better-sqlite3';
 import fs from 'node:fs';
 import path from 'node:path';
+import { ensureInstallationDatabaseSchema } from './installation-database.js';
 import { ensureModuleSchema } from './modules.js';
 export function openDatabase(databasePath) {
   fs.mkdirSync(path.dirname(databasePath), { recursive: true });
@@ -80,6 +81,7 @@ export function openDatabase(databasePath) {
     END;
   `);
   ensureModuleSchema(db);
+  ensureInstallationDatabaseSchema(db);
   db.pragma('optimize');
   return db;
 }
